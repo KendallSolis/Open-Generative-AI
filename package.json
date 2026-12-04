@@ -47,7 +47,8 @@
     "afterPack": "./afterPack.js",
     "files": [
       "dist/**/*",
-      "electron/**/*"
+      "electron/**/*",
+      "!**/node_modules/**/*"
     ],
     "extraResources": [
       {
