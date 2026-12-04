@@ -53,8 +53,18 @@ function createWindow() {
         console.error('did-fail-load:', code, desc);
     });
 
+    // Seguridad: solo se abren en el navegador enlaces https:. Cualquier otro
+    // esquema (file:, ms-settings:, programas registrados, etc.) se ignora.
     mainWindow.webContents.setWindowOpenHandler(({ url }) => {
-        shell.openExternal(url);
+        try {
+            if (new URL(url).protocol === 'https:') {
+                shell.openExternal(url);
+            } else {
+                console.warn('Enlace bloqueado (no es https):', url);
+            }
+        } catch (_) {
+            console.warn('Enlace bloqueado (URL no válida):', url);
+        }
         return { action: 'deny' };
     });
 
