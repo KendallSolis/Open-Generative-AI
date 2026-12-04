@@ -13,19 +13,26 @@
 | `6e54d7f` | 13-8 | La ventana de Electron solo abre en el navegador enlaces `https:`. Antes abría cualquier esquema (`file:`, `ms-settings:`, etc.). | `electron/main.js` | Los enlaces `http:` o de otro tipo se ignoran (quedan en el registro). |
 | `6af6d25` | 13-1 | Next.js sube de 15.5.15 (3 fallos críticos) a 15.5.29. El lockfile se regeneró con `--package-lock-only --ignore-scripts`. | `package.json`, `package-lock.json` | Afecta solo a la versión web/Docker; el `.exe` no lleva Next. |
 | `72c658a` | 13-1 | El puerto de Docker escucha solo en `127.0.0.1:3001`. | `docker-compose.yml` | La versión web solo se abre desde la misma PC. |
+| `64db66c` | 13-4 | Electron sube de 33.4.11 (sin soporte, 12 fallos altos) a **45.6.1**. | `package.json`, `package-lock.json` | Ninguno visible. La app arranca y muestra su ventana. |
+| `bdf3941` | nuevo | El `.exe` ya no empaqueta los `node_modules` de producción (Next, React, etc., unos 22.000 archivos), que la app de escritorio no carga: solo usa `dist/` y `electron/`. El instalador pasa de 193 MB a 114 MB. | `package.json` (`build.files`) | Nada. Se probó que arranca. |
 
-## Pendiente: necesita el OK directo del usuario
+## `.exe` armado desde esta copia
 
-La protección automática de Claude Code bloqueó ejecutar código del repo (`vite build`), porque el permiso llegó a través de otra sesión y no directamente del usuario. Por eso todavía falta:
+| Dato | Valor |
+|---|---|
+| Archivo | `instaladores\13-open-generative-ai\desde-copia-limpia\Open Generative AI Setup 2.1.0.exe` (113,9 MB) |
+| SHA256 | `6037F2C150C67A6C4FE053F8810ABDB8A35655EF24720C9E4723F91CFFFD4DE8` |
+| Commit | `bdf3941` (rama `limpio`) |
+| Firma | **Sin firma** (no hay certificado): Windows mostrará el aviso de SmartScreen. |
+| Defender | Sin amenazas. |
 
-1. **Subir Electron 33 → 45.6.1** (hallazgo 13-4). La 33 ya no recibe parches de seguridad. El cambio está preparado (`"electron": "^45.6.1"` y el lockfile), pero se deshizo hasta poder comprobar que compila y arranca. Si no arranca, se queda la 33 y se anota aquí.
-2. **Armar el `.exe` desde esta copia**: `npm ci --ignore-scripts`, `vite build` y `electron-builder --win`. Después se pasa Defender y se guarda en `instaladores\13-open-generative-ai\desde-copia-limpia\`.
-3. **Probar que arranca**: abrir el `.exe` armado unos segundos y cerrarlo.
+Cómo se armó (2026-12-03, con autorización directa del usuario):
+1. Se bajaron los 3 submódulos en los commits que fija el repo (`ebc0ce7`, `3e21ebc` y `c65ce89`). Ninguno tiene scripts de instalación.
+2. `npm ci --ignore-scripts`: instaló 1.016 paquetes sin ejecutar ningún script.
+3. `vite build` y `electron-builder --win --publish never`. Electron 45.6.1 y NSIS se bajaron de GitHub (`electron/electron` y `electron-userland/electron-builder-binaries`).
+4. Prueba de arranque: se abrió `release\win-unpacked\Open Generative AI.exe` con `--user-data-dir` en una carpeta temporal, de modo que no escribió en `%APPDATA%`. A los 12 segundos tenía la ventana abierta con su título, y se cerró.
 
-Lo que ya está hecho para preparar el build:
-- Se bajaron los 3 submódulos en los commits que fija el repo (`ebc0ce7`, `3e21ebc` y `c65ce89`). Ninguno tiene scripts de instalación, y no van dentro del `.exe`: `electron-builder` solo empaqueta `dist/` y `electron/`.
-- Se corrió `npm ci --ignore-scripts`, que instaló 1.016 paquetes sin ejecutar ningún script.
-- `build/local-ai/` solo tiene un README, sin binarios.
+**Lo que todavía trae el `.exe` y la app no usa:** unos 176 archivos de código fuente de los paquetes locales del workspace (`studio`, `workflow-builder`, `ai-agent` y `design-agent`). Los tres últimos vienen de los submódulos, que **no se revisaron en la fase 1**. `electron-builder` los copia aunque se excluyan en `files`, pero ni `electron/main.js` ni `dist/` los cargan. Para quitarlos del todo habría que separar el `package.json` de la app de escritorio. `build/local-ai/` solo tiene un README, sin binarios. El `app-update.yml` lo genera `electron-builder`, pero el código no tiene actualizador automático.
 
 ## Lo que queda igual (y por qué)
 
@@ -33,4 +40,4 @@ Lo que ya está hecho para preparar el build:
 - **13-5: modo local (`sd-cli` bajado de GitHub sin comprobar el hash).** Se deja **apagado**: no lo actives. Si alguna vez lo necesitas, baja `sd-cli` a mano desde los releases de `leejet/stable-diffusion.cpp`, compara su SHA256 y apunta a él con la variable `OPEN_GENERATIVE_AI_SD_CLI` (`electron/lib/localInference.js:39,49`).
 - **13-6: Wan2GP.** No lo configures si no lo usas.
 - **13-9: «sin filtros de contenido».** Úsala solo para contenido que firmarías con tu nombre.
-- **13-4: firma.** El `.exe` que armemos tampoco tendrá firma digital (no hay certificado). Windows mostrará el aviso de SmartScreen.
+- **13-4: firma.** El `.exe` armado aquí tampoco tiene firma digital (no hay certificado). La diferencia con el oficial es que este sí sale de un código revisado y su SHA256 está anotado arriba.
