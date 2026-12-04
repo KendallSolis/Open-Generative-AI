@@ -268,6 +268,14 @@ const getNavigationCategory = (tabId) => (
 );
 
 const STORAGE_KEY = 'muapi_key';
+
+// Seguridad: la clave va en una cookie de sesión (se borra al cerrar el navegador),
+// solo para el mismo sitio y, si la página va por https, marcada Secure.
+// Antes duraba 1 año (max-age=31536000) con SameSite=Lax.
+function setSessionKeyCookie(key) {
+  const secure = typeof window !== 'undefined' && window.location.protocol === 'https:' ? '; Secure' : '';
+  document.cookie = `muapi_key=${key}; path=/; SameSite=Strict${secure}`;
+}
 const NOTIFICATIONS_STORAGE_KEY = 'open_gen_notifications_v1';
 const MAX_VISIBLE_NOTIFICATIONS = 3;
 
@@ -582,7 +590,7 @@ export default function StandaloneShell({ locale = 'en' }) {
       setApiKey(stored);
       fetchBalance(stored);
       // Sync cookie immediately on mount to establish identity for background requests
-      document.cookie = `muapi_key=${stored}; path=/; max-age=31536000; SameSite=Lax`;
+      setSessionKeyCookie(stored);
     }
   }, [fetchBalance]);
 
@@ -590,7 +598,7 @@ export default function StandaloneShell({ locale = 'en' }) {
     localStorage.setItem(STORAGE_KEY, key);
     setApiKey(key);
     fetchBalance(key);
-    document.cookie = `muapi_key=${key}; path=/; max-age=31536000; SameSite=Lax`;
+    setSessionKeyCookie(key);
   }, [fetchBalance]);
 
   const handleKeyChange = useCallback(() => {
