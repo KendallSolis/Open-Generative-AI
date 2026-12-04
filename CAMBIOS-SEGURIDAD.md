@@ -41,3 +41,25 @@ Cómo se armó (2026-12-03, con autorización directa del usuario):
 - **13-6: Wan2GP.** No lo configures si no lo usas.
 - **13-9: «sin filtros de contenido».** Úsala solo para contenido que firmarías con tu nombre.
 - **13-4: firma.** El `.exe` armado aquí tampoco tiene firma digital (no hay certificado). La diferencia con el oficial es que este sí sale de un código revisado y su SHA256 está anotado arriba.
+
+## Análisis estático con REA 7.0.0 (2026-12-03)
+
+Se corrió REA solo en modo lectura (`audit-release-exposure` y `extract-artifact`), sin ejecutar la app, sobre `release\win-unpacked`, que es el contenido del `.exe` armado aquí.
+
+- **Dominios del paquete:** coinciden con la lista de la fase 1:
+  - muapi.ai (api, cdn)
+  - d3adwkbyhxyrtq.cloudfront.net, samplelib.com, static.aiquickdraw.com y storage.googleapis.com (imágenes de ejemplo de los modelos)
+  - huggingface.co y api.github.com (modo local)
+  - platform.minimax.io
+
+  Solo hay 2 nuevos, `wavespeed.ai` (un enlace) e `images.unsplash.com` (una imagen de ejemplo). Los dos están en `workflow-builder`, que la app no carga.
+- **Telemetría escondida:** no hay. Se buscaron PostHog, Sentry, Mixpanel, Amplitude, Segment, Google Analytics/GTM, Plausible, Umami, Datadog, Clarity y Hotjar; solo aparecieron falsos positivos.
+- **Binarios dentro del paquete:** ninguno (ni `.exe`, `.dll`, `.node`, `.wasm` ni `.so`).
+- **Fuses de Electron sin activar (hallazgo nuevo 13-10, sin aplicar todavía):** REA marca 4 protecciones de Electron apagadas:
+  - `RunAsNode` (alto): el `.exe` se puede usar como intérprete de Node con `ELECTRON_RUN_AS_NODE`;
+  - `EmbeddedAsarIntegrityValidation` (medio);
+  - `OnlyLoadAppFromAsar` (medio);
+  - `NodeCliInspectArguments` (medio).
+
+  Se arregla con la opción `electronFuses` de `electron-builder` y no cambia nada visible de la app. Queda **propuesto**, esperando la orden del usuario.
+- **Límite:** REA no abre instaladores NSIS (`unsupported_target: pe`) y en la PC no hay 7-Zip, así que no se comparó por dentro el `.exe` oficial con este. Como no se instalan herramientas nuevas, queda anotado.
