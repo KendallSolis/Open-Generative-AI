@@ -1,6 +1,7 @@
 import { execSync } from 'child_process';
 import path from 'path';
 import fs from 'fs';
+import { flipFuses, FuseVersion, FuseV1Options } from '@electron/fuses';
 
 export default async function afterPack({ appOutDir, packager }) {
     const platformName = packager.platform.name;
@@ -28,6 +29,24 @@ export default async function afterPack({ appOutDir, packager }) {
             }
         }
     }
+
+    // Seguridad (hallazgo 13-10): activar los "fuses" de Electron en el ejecutable
+    // empaquetado. Se hace aquí, antes de armar el instalador y de la firma ad-hoc de Mac.
+    const productName = packager.appInfo.productFilename;
+    const electronBinary = platformName === 'mac'
+        ? path.join(appOutDir, `${productName}.app`)
+        : platformName === 'windows'
+            ? path.join(appOutDir, `${productName}.exe`)
+            : path.join(appOutDir, packager.executableName);
+    await flipFuses(electronBinary, {
+        version: FuseVersion.V1,
+        resetAdHocDarwinSignature: platformName === 'mac',
+        [FuseV1Options.RunAsNode]: false,                          // no usar el .exe como intérprete de Node
+        [FuseV1Options.EnableNodeCliInspectArguments]: false,      // sin --inspect (depurador remoto)
+        [FuseV1Options.EnableEmbeddedAsarIntegrityValidation]: true, // verificar que app.asar no fue alterado
+        [FuseV1Options.OnlyLoadAppFromAsar]: true,                 // cargar la app solo desde app.asar
+    });
+    console.log(`  • electron fuses applied  path=${electronBinary}`);
 
     if (platformName !== 'mac') return;
 
